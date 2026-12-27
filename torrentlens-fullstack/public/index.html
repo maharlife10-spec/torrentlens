@@ -148,7 +148,7 @@
   <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-xl"></div>
 
   <script>
-    const API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') && location.port === '3000' ? '' : 'http://127.0.0.1:3000';
+    const API_BASE = = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') && location.port === '3000' ? '' : 'http://127.0.0.1:3000';
     const state = { sessionId: null, meta: null, status: null, timer: null, selected: new Set(), search: '' };
 
     function fmtBytes(b) {

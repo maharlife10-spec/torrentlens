@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TorrentLens — Buka & Download Langsung File Torrent</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, sans-serif; }
+    .mono { font-family: 'JetBrains Mono', ui-monospace, monospace; }
+    .drop-active { border-color: #10b981 !important; background: rgba(16,185,129,.08) !important; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <header class="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-600 to-teal-600 text-white flex items-center justify-center shadow-sm">
+          <i data-lucide="package-open" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-base leading-tight">TorrentLens</h1>
+          <p class="text-[11px] text-slate-500">Buka &amp; download langsung semua jenis file .torrent (TCP/UDP + DHT)</p>
+        </div>
+      </div>
+      <button id="btnNew" class="hidden px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+        Buka Torrent Lain
+      </button>
+    </div>
+  </header>
+
+  <input id="fileInput" type="file" accept=".torrent,application/x-bittorrent" class="hidden" />
+
+  <main class="max-w-6xl mx-auto px-4 py-8 space-y-6">
+    <!-- Upload View -->
+    <section id="uploadView" class="max-w-2xl mx-auto space-y-5">
+      <div class="text-center">
+        <h2 class="text-2xl sm:text-3xl font-extrabold tracking-tight mb-2">
+          Ekstrak &amp; Download File <span class="text-emerald-600">.torrent</span> Apa Pun
+        </h2>
+        <p class="text-sm text-slate-600">
+          Mendukung dokumen, arsip, aplikasi, gambar, audio, kode sumber, hingga video — langsung terhubung ke peer BitTorrent TCP/UDP melalui backend lokal tanpa aplikasi torrent tambahan.
+        </p>
+      </div>
+
+      <div id="dropzone" class="border-2 border-dashed border-slate-300 rounded-2xl bg-white p-10 text-center cursor-pointer hover:border-emerald-400 transition shadow-sm">
+        <div class="w-14 h-14 mx-auto mb-3 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <i data-lucide="file-up" class="w-7 h-7"></i>
+        </div>
+        <p class="font-semibold text-base mb-1">Seret &amp; lepas file <span class="mono text-emerald-600">.torrent</span> di sini</p>
+        <p class="text-xs text-slate-500 mb-4">atau klik untuk memilih dari komputer</p>
+        <button id="btnPick" type="button" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold cursor-pointer">
+          Pilih File .torrent
+        </button>
+      </div>
+
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <label class="block text-xs font-semibold text-slate-700 mb-2">Atau tempel Magnet Link:</label>
+        <div class="flex gap-2">
+          <input id="magnetInput" type="text" placeholder="magnet:?xt=urn:btih:..." class="flex-1 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs mono focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <button id="btnLoadMagnet" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer">
+            Baca
+          </button>
+        </div>
+      </div>
+
+      <div id="loadingBox" class="hidden p-4 rounded-xl bg-indigo-50 border border-indigo-200 text-indigo-800 text-sm text-center">
+        Menghubungkan ke jaringan BitTorrent &amp; membaca daftar file...
+      </div>
+      <div id="errorBox" class="hidden p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-sm"></div>
+    </section>
+
+    <!-- Workspace View -->
+    <section id="workspaceView" class="hidden space-y-5">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h2 id="tName" class="text-lg sm:text-xl font-bold break-words"></h2>
+            <p id="tHash" class="text-[11px] text-slate-500 mono break-all mt-0.5"></p>
+            <span id="tEngine" class="inline-flex items-center mt-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200"></span>
+          </div>
+          <div class="flex flex-wrap gap-2 shrink-0">
+            <button id="btnDlAll" type="button" class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+              <i data-lucide="download" class="w-4 h-4"></i>
+              <span>Download Semua</span>
+            </button>
+            <button id="btnCloseSession" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 hover:bg-rose-50 hover:text-rose-600 text-xs font-semibold text-slate-600 cursor-pointer">
+              <i data-lucide="trash-2" class="w-4 h-4"></i>
+              <span>Hapus Sesi</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Stats -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="text-slate-500 block">Total Ukuran</span>
+            <strong id="stSize" class="text-base">-</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="text-slate-500 block">Kecepatan Unduh</span>
+            <strong id="stSpeed" class="text-base text-emerald-600">0 B/s</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="text-slate-500 block">Peer Terhubung</span>
+            <strong id="stPeers" class="text-base text-indigo-600">0</strong>
+          </div>
+          <div class="p-3 rounded-xl bg-slate-50 border border-slate-100">
+            <span class="text-slate-500 block">Progres Total</span>
+            <strong id="stPct" class="text-base">0%</strong>
+          </div>
+        </div>
+        <div class="w-full h-2.5 rounded-full bg-slate-100 overflow-hidden">
+          <div id="stBar" class="h-full bg-emerald-500 transition-all duration-300" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Files Table -->
+      <div class="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+        <div class="p-4 border-b border-slate-100 flex flex-col sm:flex-row gap-3 justify-between">
+          <input id="searchInput" type="text" placeholder="Cari nama file atau ekstensi..." class="flex-1 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          <div class="flex gap-2">
+            <button id="btnDlSelected" type="button" class="hidden px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+              Download Terpilih
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs sm:text-sm">
+            <thead class="bg-slate-50 text-[11px] uppercase text-slate-500 border-b border-slate-200">
+              <tr>
+                <th class="py-3 pl-4 pr-2 w-9"><input id="checkAll" type="checkbox" class="cursor-pointer" /></th>
+                <th class="py-3 px-2">File</th>
+                <th class="py-3 px-2 hidden sm:table-cell w-40">Progres</th>
+                <th class="py-3 px-2 text-right w-28">Ukuran</th>
+                <th class="py-3 pl-2 pr-4 text-right w-36">Download</th>
+              </tr>
+            </thead>
+            <tbody id="filesBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="hidden fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-xl"></div>
+
+  <script>
+    const API_BASE = (location.hostname === 'localhost' || location.hostname === '127.0.0.1') && location.port === '3000' ? '' : 'http://127.0.0.1:3000';
+    const state = { sessionId: null, meta: null, status: null, timer: null, selected: new Set(), search: '' };
+
+    function fmtBytes(b) {
+      if (!b || b <= 0) return '0 B';
+      const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+      const i = Math.min(Math.floor(Math.log(b) / Math.log(1024)), u.length - 1);
+      return `${(b / Math.pow(1024, i)).toFixed(i === 0 ? 0 : 2)} ${u[i]}`;
+    }
+
+    function esc(s) {
+      return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+
+    let toastT = null;
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastT);
+      toastT = setTimeout(() => el.classList.add('hidden'), 2600);
+    }
+
+    function setLoading(on) {
+      document.getElementById('loadingBox').classList.toggle('hidden', !on);
+      if (on) document.getElementById('errorBox').classList.add('hidden');
+    }
+
+    function showErr(msg) {
+      const el = document.getElementById('errorBox');
+      el.textContent = msg;
+      el.classList.remove('hidden');
+    }
+
+    async function parseTorrentFile(file) {
+      setLoading(true);
+      try {
+        const fd = new FormData();
+        fd.append('torrent', file);
+        const res = await fetch(`${API_BASE}/api/torrent/parse`, { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal membaca .torrent');
+        startSession(data);
+      } catch (e) {
+        showErr(e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    async function parseMagnet(magnet) {
+      if (!magnet.trim()) return;
+      setLoading(true);
+      try {
+        const res = await fetch(`${API_BASE}/api/torrent/parse`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ magnet: magnet.trim() }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Gagal membaca magnet link');
+        startSession(data);
+      } catch (e) {
+        showErr(e.message);
+      } finally {
+        setLoading(false);
+      }
+    }
+
+    function startSession(meta) {
+      state.sessionId = meta.id;
+      state.meta = meta;
+      state.status = { files: meta.files, progress: 0, downloadSpeed: 0, numPeers: 0, totalSize: meta.totalSize };
+      state.selected.clear();
+      document.getElementById('uploadView').classList.add('hidden');
+      document.getElementById('workspaceView').classList.remove('hidden');
+      document.getElementById('btnNew').classList.remove('hidden');
+      document.getElementById('tName').textContent = meta.name;
+      document.getElementById('tHash').textContent = `Info Hash: ${meta.infoHash}`;
+      document.getElementById('stSize').textContent = fmtBytes(meta.totalSize);
+      document.getElementById('tEngine').textContent = 'Engine: ' + (meta.engine || 'WebTorrent');
+      renderFiles();
+      clearInterval(state.timer);
+      state.timer = setInterval(pollStatus, 1000);
+      toast(`Berhasil membaca ${meta.fileCount} file!`);
+    }
+
+    async function pollStatus() {
+      if (!state.sessionId) return;
+      try {
+        const res = await fetch(`${API_BASE}/api/torrent/${state.sessionId}/status`);
+        if (!res.ok) return;
+        const st = await res.json();
+        state.status = st;
+        const pct = Math.round((st.progress || 0) * 100);
+        document.getElementById('stSpeed').textContent = `${fmtBytes(st.downloadSpeed)}/s`;
+        document.getElementById('stPeers').textContent = String(st.numPeers);
+        document.getElementById('stPct').textContent = `${pct}%`;
+        document.getElementById('stBar').style.width = `${pct}%`;
+        renderFiles();
+      } catch {}
+    }
+
+    async function startAndDownloadFiles(indexes) {
+      if (!state.sessionId || !indexes.length) return;
+      const files = (state.status && state.status.files) || [];
+      const notDone = indexes.filter(idx => {
+        const f = files.find(item => item.index === idx);
+        return !f || !f.done;
+      });
+      const alreadyDone = indexes.filter(idx => {
+        const f = files.find(item => item.index === idx);
+        return f && f.done;
+      });
+
+      // Jika sudah 100%, langsung simpan file tanpa me-reset unduhan!
+      if (alreadyDone.length > 0) {
+        alreadyDone.forEach((idx, i) => {
+          setTimeout(() => {
+            const a = document.createElement('a');
+            a.href = `${API_BASE}/api/torrent/${state.sessionId}/file/${idx}`;
+            a.download = '';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+          }, i * 350);
+        });
+        toast(`Menyimpan ${alreadyDone.length} file yang sudah selesai...`);
+      }
+
+      if (notDone.length > 0) {
+        await fetch(`${API_BASE}/api/torrent/${state.sessionId}/download`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileIndexes: notDone }),
+        });
+        toast(`Memulai unduhan ${notDone.length} file di server. Tunggu hingga 100% lalu klik Simpan.`);
+      }
+    }
+
+    function renderFiles() {
+      const tbody = document.getElementById('filesBody');
+      const files = (state.status && state.status.files) || [];
+      const q = state.search.trim().toLowerCase();
+      const filtered = files.filter(f => !q || f.path.toLowerCase().includes(q));
+
+      tbody.innerHTML = filtered.map(f => {
+        const pct = Math.round((f.progress || 0) * 100);
+        const checked = state.selected.has(f.index) ? 'checked' : '';
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 pl-4 pr-2"><input type="checkbox" data-idx="${f.index}" ${checked} class="row-cb cursor-pointer" /></td>
+            <td class="py-2.5 px-2 max-w-xs sm:max-w-md">
+              <div class="font-medium text-slate-900 truncate">${esc(f.name)}</div>
+              <div class="text-[11px] text-slate-500 mono truncate">${esc(f.path)}</div>
+            </td>
+            <td class="py-2.5 px-2 hidden sm:table-cell">
+              <div class="flex items-center gap-2">
+                <div class="flex-1 h-2 bg-slate-100 rounded-full overflow-hidden">
+                  <div class="h-full bg-emerald-500" style="width:${pct}%"></div>
+                </div>
+                <span class="text-[11px] mono w-9 text-right">${pct}%</span>
+              </div>
+            </td>
+            <td class="py-2.5 px-2 text-right mono text-xs whitespace-nowrap">${fmtBytes(f.length)}</td>
+            <td class="py-2.5 pl-2 pr-4 text-right whitespace-nowrap">
+              <button type="button" data-dl="${f.index}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer">
+                <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                <span>${f.done ? 'Simpan' : 'Download'}</span>
+              </button>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      tbody.querySelectorAll('.row-cb').forEach(cb => {
+        cb.addEventListener('change', e => {
+          const i = Number(e.target.dataset.idx);
+          if (e.target.checked) state.selected.add(i); else state.selected.delete(i);
+          document.getElementById('btnDlSelected').classList.toggle('hidden', state.selected.size === 0);
+        });
+      });
+
+      tbody.querySelectorAll('[data-dl]').forEach(btn => {
+        btn.addEventListener('click', () => startAndDownloadFiles([Number(btn.dataset.dl)]));
+      });
+
+      document.getElementById('btnDlSelected').classList.toggle('hidden', state.selected.size === 0);
+      lucide.createIcons();
+    }
+
+    // Bindings
+    const fileInput = document.getElementById('fileInput');
+    const dropzone = document.getElementById('dropzone');
+    document.getElementById('btnPick').addEventListener('click', e => { e.stopPropagation(); fileInput.click(); });
+    dropzone.addEventListener('click', () => fileInput.click());
+    fileInput.addEventListener('change', e => {
+      if (e.target.files[0]) parseTorrentFile(e.target.files[0]);
+      e.target.value = '';
+    });
+    ['dragenter', 'dragover'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.add('drop-active'); }));
+    ['dragleave', 'drop'].forEach(ev => dropzone.addEventListener(ev, e => { e.preventDefault(); dropzone.classList.remove('drop-active'); }));
+    dropzone.addEventListener('drop', e => {
+      if (e.dataTransfer.files[0]) parseTorrentFile(e.dataTransfer.files[0]);
+    });
+    document.getElementById('btnLoadMagnet').addEventListener('click', () => parseMagnet(document.getElementById('magnetInput').value));
+    document.getElementById('searchInput').addEventListener('input', e => { state.search = e.target.value; renderFiles(); });
+    document.getElementById('checkAll').addEventListener('change', e => {
+      const files = (state.status && state.status.files) || [];
+      if (e.target.checked) files.forEach(f => state.selected.add(f.index));
+      else state.selected.clear();
+      renderFiles();
+    });
+    document.getElementById('btnDlAll').addEventListener('click', () => {
+      const files = (state.status && state.status.files) || [];
+      startAndDownloadFiles(files.map(f => f.index));
+    });
+    document.getElementById('btnDlSelected').addEventListener('click', () => startAndDownloadFiles(Array.from(state.selected)));
+    document.getElementById('btnCloseSession').addEventListener('click', async () => {
+      if (state.sessionId) {
+        await fetch(`${API_BASE}/api/torrent/${state.sessionId}`, { method: 'DELETE' }).catch(() => {});
+      }
+      clearInterval(state.timer);
+      state.sessionId = null;
+      document.getElementById('workspaceView').classList.add('hidden');
+      document.getElementById('uploadView').classList.remove('hidden');
+      document.getElementById('btnNew').classList.add('hidden');
+    });
+    document.getElementById('btnNew').addEventListener('click', () => {
+      clearInterval(state.timer);
+      state.sessionId = null;
+      document.getElementById('workspaceView').classList.add('hidden');
+      document.getElementById('uploadView').classList.remove('hidden');
+      document.getElementById('btnNew').classList.add('hidden');
+    });
+
+    lucide.createIcons();
+  </script>
+</body>
+</html>

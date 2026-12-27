@@ -5,11 +5,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends aria2 \
 
 WORKDIR /app
 
-COPY package.json ./
+COPY torrentlens-fullstack/package.json ./
 RUN npm install --omit=dev
 
-COPY server.js ./
-COPY public ./public
+COPY torrentlens-fullstack/server.js ./
+COPY torrentlens-fullstack/public ./public
 
 ENV PORT=3000
 EXPOSE 3000

@@ -1,4 +1,6 @@
 FROM node:20-slim
+ENV PORT=8080
+EXPOSE 8080
 
 RUN apt-get update && apt-get install -y --no-install-recommends aria2 \
     && rm -rf /var/lib/apt/lists/*
